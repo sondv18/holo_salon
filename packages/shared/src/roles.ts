@@ -21,6 +21,8 @@ export type Permission =
   | 'ticket.edit' // sửa, hủy phiếu
   | 'cash.manage' // thu chi
   | 'payroll.view_all' // xem tiền công mọi thợ
+  | 'payroll.manage' // nhập thưởng, phạt, tạm ứng, lương cứng
+  | 'payroll.close' // chốt kỳ lương, mở chốt (chủ quán)
   | 'report.view' // báo cáo
   | 'customer.manage' // khách hàng
   | 'catalog.manage' // bảng giá, hoa hồng, thợ
@@ -37,13 +39,15 @@ const MATRIX: Record<SystemRole, Permission[]> = {
     'ticket.edit',
     'cash.manage',
     'payroll.view_all',
+    'payroll.manage',
+    'payroll.close',
     'report.view',
     'customer.manage',
     'catalog.manage',
     'settings.manage',
     'users.manage',
   ],
-  manager: ['rotation.view', 'rotation.shift', 'rotation.reorder', 'ticket.create', 'ticket.price', 'ticket.edit', 'cash.manage', 'payroll.view_all', 'report.view', 'customer.manage'],
+  manager: ['rotation.view', 'rotation.shift', 'rotation.reorder', 'ticket.create', 'ticket.price', 'ticket.edit', 'cash.manage', 'payroll.view_all', 'payroll.manage', 'report.view', 'customer.manage'],
   cashier: ['rotation.view', 'rotation.shift', 'ticket.create', 'customer.manage'],
   barber: ['rotation.view'],
 };

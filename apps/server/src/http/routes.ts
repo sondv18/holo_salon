@@ -1,15 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'zod';
-import { ChangePasswordInput, LoginInput, permissionsOf, SetupInput, ShopInput, UserInput, type MeDto } from '@sl/shared';
+import {
+  CashCountInput,
+  CashEntryInput,
+  CustomerInput,
+  PayrollItemInput,
+  PeriodInput,
+  ReopenInput,
+  StaffRatesInput,
+  StaffSalaryInput,
+  buildVietQr,
+  ChangePasswordInput,
+  LoginInput,
+  permissionsOf,
+  ReorderInput,
+  RotationPolicySchema,
+  ServiceInput,
+  SetupInput,
+  ShiftActionInput,
+  ShopInput,
+  StaffInput,
+  TicketCancelInput,
+  TicketEditInput,
+  TicketInput,
+  UserInput,
+  type MeDto,
+} from '@sl/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import { forbidden, unauthorized } from '../core/errors.ts';
 import * as auth from '../app/auth.ts';
 import * as users from '../app/users.ts';
 import * as shop from '../app/shop.ts';
-import { SESSION_COOKIE } from './app.ts';
+import * as catalog from '../app/catalog.ts';
+import * as rotation from '../app/rotation.ts';
+import * as tickets from '../app/tickets.ts';
+import * as customers from '../app/customers.ts';
+import * as cash from '../app/cash.ts';
+import * as payroll from '../app/payroll.ts';
+import * as reports from '../app/reports.ts';
+import { reqLang, SESSION_COOKIE } from './app.ts';
 import { backupOptions, createBackup } from '../core/backup.ts';
 
 const actorOf = (req: FastifyRequest): Actor => {
@@ -17,6 +49,7 @@ const actorOf = (req: FastifyRequest): Actor => {
   return req.actor;
 };
 const Id = z.object({ id: z.string().min(1).max(64) });
+const Day = z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
 export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const P = '/api/v1';
@@ -108,4 +141,138 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.get(`${P}/users`, async (req) => users.listUsers(ctx, actorOf(req)));
   app.post(`${P}/users`, async (req) => users.saveUser(ctx, actorOf(req), null, UserInput.parse(req.body)));
   app.put(`${P}/users/:id`, async (req) => users.saveUser(ctx, actorOf(req), Id.parse(req.params).id, UserInput.parse(req.body)));
+
+  // ---------- dịch vụ, thợ
+  app.get(`${P}/services`, async (req) => {
+    actorOf(req);
+    return catalog.listServices(ctx);
+  });
+  app.get(`${P}/services/popular`, async (req) => {
+    actorOf(req);
+    return catalog.popularServiceIds(ctx);
+  });
+  app.post(`${P}/services`, async (req) => catalog.saveService(ctx, actorOf(req), null, ServiceInput.parse(req.body)));
+  app.put(`${P}/services/:id`, async (req) => catalog.saveService(ctx, actorOf(req), Id.parse(req.params).id, ServiceInput.parse(req.body)));
+  app.get(`${P}/staff`, async (req) => {
+    actorOf(req);
+    return catalog.listStaff(ctx);
+  });
+  app.post(`${P}/staff`, async (req) => catalog.saveStaff(ctx, actorOf(req), null, StaffInput.parse(req.body)));
+  app.put(`${P}/staff/:id`, async (req) => catalog.saveStaff(ctx, actorOf(req), Id.parse(req.params).id, StaffInput.parse(req.body)));
+
+  // ---------- xoay tua
+  app.get(`${P}/rotation`, async (req) => rotation.getRotation(ctx, actorOf(req)));
+  app.post(`${P}/rotation/:id/shift`, async (req) => {
+    rotation.shiftAction(ctx, actorOf(req), Id.parse(req.params).id, ShiftActionInput.parse(req.body));
+    return rotation.getRotation(ctx, actorOf(req));
+  });
+  app.post(`${P}/rotation/reorder`, async (req) => {
+    rotation.reorder(ctx, actorOf(req), ReorderInput.parse(req.body));
+    return rotation.getRotation(ctx, actorOf(req));
+  });
+  app.get(`${P}/rotation/logs`, async (req) => rotation.listLogs(ctx, actorOf(req), Day.parse(req.query).day ?? shop.shopDay(ctx)));
+  app.get(`${P}/rotation/policy`, async (req) => {
+    actorOf(req);
+    return rotation.getPolicy(ctx);
+  });
+  app.put(`${P}/rotation/policy`, async (req) => rotation.savePolicy(ctx, actorOf(req), RotationPolicySchema.parse(req.body)));
+
+  // ---------- phiếu dịch vụ
+  app.get(`${P}/tickets`, async (req) => tickets.listDay(ctx, actorOf(req), Day.parse(req.query).day ?? shop.shopDay(ctx)));
+  app.post(`${P}/tickets`, async (req) => tickets.createTicket(ctx, actorOf(req), TicketInput.parse(req.body)));
+  app.get(`${P}/tickets/:id`, async (req) => tickets.getTicket(ctx, actorOf(req), Id.parse(req.params).id));
+  app.put(`${P}/tickets/:id`, async (req) => tickets.updateTicket(ctx, actorOf(req), Id.parse(req.params).id, TicketEditInput.parse(req.body)));
+  app.post(`${P}/tickets/:id/cancel`, async (req) => tickets.cancelTicket(ctx, actorOf(req), Id.parse(req.params).id, TicketCancelInput.parse(req.body)));
+  // Mã VietQR cho khách chuyển khoản đúng số tiền (tạo ngay trên máy, không cần mạng)
+  app.get(`${P}/vietqr`, async (req) => {
+    actorOf(req);
+    const q = z.object({ amount: z.coerce.number().int().min(0).max(1_000_000_000) }).parse(req.query);
+    const s = shop.getShop(ctx);
+    if (!s.bankBin || !s.bankAccountNo) return { payload: null };
+    return { payload: buildVietQr({ bankBin: s.bankBin, accountNo: s.bankAccountNo, amountMinor: q.amount, content: 'Thanh toan dich vu' }), accountNo: s.bankAccountNo, accountName: s.bankAccountName };
+  });
+
+  // ---------- khách hàng
+  app.get(`${P}/customers`, async (req) => customers.listCustomers(ctx, actorOf(req), z.object({ q: z.string().max(80).default('') }).parse(req.query).q));
+  app.get(`${P}/customers/:id`, async (req) => customers.getCustomer(ctx, actorOf(req), Id.parse(req.params).id));
+  app.post(`${P}/customers`, async (req) => customers.saveCustomer(ctx, actorOf(req), null, CustomerInput.parse(req.body)));
+  app.put(`${P}/customers/:id`, async (req) => customers.saveCustomer(ctx, actorOf(req), Id.parse(req.params).id, CustomerInput.parse(req.body)));
+
+  // ---------- thu chi, sổ quỹ, kiểm két
+  app.get(`${P}/cash`, async (req) => cash.cashBook(ctx, actorOf(req), Day.parse(req.query).day ?? shop.shopDay(ctx)));
+  app.post(`${P}/cash/entries`, async (req) => cash.addEntry(ctx, actorOf(req), CashEntryInput.parse(req.body)));
+  app.delete(`${P}/cash/entries/:id`, async (req) => {
+    cash.deleteEntry(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.post(`${P}/cash/count`, async (req) => cash.countCash(ctx, actorOf(req), CashCountInput.parse(req.body)));
+
+  // ---------- tiền công
+  const Range = (q: unknown) => PeriodInput.parse(q);
+  app.get(`${P}/payroll`, async (req) => {
+    const r = Range(req.query);
+    return payroll.payroll(ctx, actorOf(req), r.from, r.to);
+  });
+  app.post(`${P}/payroll/items`, async (req) => payroll.addItem(ctx, actorOf(req), PayrollItemInput.parse(req.body)));
+  app.delete(`${P}/payroll/items/:id`, async (req) => {
+    payroll.deleteItem(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.get(`${P}/payroll/periods`, async (req) => payroll.listPeriods(ctx, actorOf(req)));
+  app.post(`${P}/payroll/periods`, async (req) => {
+    const r = Range(req.body);
+    return payroll.closePeriod(ctx, actorOf(req), r.from, r.to);
+  });
+  app.post(`${P}/payroll/periods/:id/reopen`, async (req) => payroll.reopenPeriod(ctx, actorOf(req), Id.parse(req.params).id, ReopenInput.parse(req.body)));
+  app.get(`${P}/staff/:id/rates`, async (req) => payroll.getRates(ctx, actorOf(req), Id.parse(req.params).id));
+  app.get(`${P}/staff-salaries`, async (req) => payroll.currentSalaries(ctx, actorOf(req)));
+  app.get(`${P}/staff/:id/salary`, async (req) => payroll.getSalary(ctx, actorOf(req), Id.parse(req.params).id));
+  app.put(`${P}/staff/:id/salary`, async (req) => payroll.saveSalary(ctx, actorOf(req), Id.parse(req.params).id, StaffSalaryInput.parse(req.body)));
+  app.put(`${P}/staff/:id/rates`, async (req) => payroll.saveRates(ctx, actorOf(req), Id.parse(req.params).id, StaffRatesInput.parse(req.body)));
+
+  // ---------- báo cáo, xuất Excel
+  const xlsx = (reply: FastifyReply, name: string, buf: Buffer) =>
+    reply
+      .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .send(buf);
+  app.get(`${P}/reports`, async (req) => {
+    const r = Range(req.query);
+    return reports.report(ctx, actorOf(req), r.from, r.to);
+  });
+  app.get(`${P}/reports/export`, async (req, reply) => {
+    const r = Range(req.query);
+    return xlsx(reply, `bao-cao_${r.from}_${r.to}.xlsx`, await reports.reportXlsx(ctx, actorOf(req), r.from, r.to, reqLang(req)));
+  });
+  app.get(`${P}/payroll/export`, async (req, reply) => {
+    const r = Range(req.query);
+    return xlsx(reply, `tien-cong_${r.from}_${r.to}.xlsx`, await reports.payrollXlsx(ctx, actorOf(req), r.from, r.to, reqLang(req)));
+  });
+
+  // ---------- cập nhật tức thời cho các màn hình đang mở (bảng xoay tua, TV, danh sách phiếu)
+  const streams = new Set<() => void>();
+  app.addHook('onClose', async () => {
+    for (const end of [...streams]) end();
+  });
+  app.get(`${P}/events`, async (req, reply) => {
+    actorOf(req);
+    reply.hijack();
+    const res = reply.raw;
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('event: hello\ndata: {}\n\n');
+    const onChange = (kind: string) => res.write(`event: change\ndata: ${JSON.stringify({ kind })}\n\n`);
+    ctx.events.on('change', onChange);
+    const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
+    const stop = () => {
+      clearInterval(ping);
+      ctx.events.off('change', onChange);
+      streams.delete(end);
+    };
+    const end = () => {
+      stop();
+      res.end();
+    };
+    streams.add(end);
+    req.raw.on('close', stop);
+  });
 }

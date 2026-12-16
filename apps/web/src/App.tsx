@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import type { MeDto } from '@sl/shared';
 import { api, ApiError, setCsrf, setUnauthorizedHandler } from './lib/api.ts';
 import { useApp } from './lib/store.ts';
@@ -9,10 +9,17 @@ import { Layout } from './components/Layout.tsx';
 import { Loading } from './components/ui.tsx';
 import { Toasts } from './components/Toasts.tsx';
 import { LoginPage } from './pages/Login.tsx';
+import { useLive } from './lib/live.ts';
 import { SetupPage } from './pages/Setup.tsx';
 
 const Dashboard = lazy(() => import('./pages/Dashboard.tsx'));
-const Coming = lazy(() => import('./pages/Coming.tsx'));
+const Tickets = lazy(() => import('./pages/Tickets.tsx'));
+const Board = lazy(() => import('./pages/Board.tsx'));
+const Customers = lazy(() => import('./pages/Customers.tsx'));
+const Staff = lazy(() => import('./pages/Staff.tsx'));
+const Cash = lazy(() => import('./pages/Cash.tsx'));
+const Payroll = lazy(() => import('./pages/Payroll.tsx'));
+const PrintTicket = lazy(() => import('./print/PrintTicket.tsx'));
 const Settings = lazy(() => import('./pages/Settings.tsx'));
 
 type Boot = 'loading' | 'setup' | 'login' | 'ready' | 'offline';
@@ -24,6 +31,8 @@ export function App() {
   const setMode = useApp((s) => s.setMode);
   const setVersion = useApp((s) => s.setVersion);
   const me = useApp((s) => s.me);
+  const can = useApp((s) => s.can);
+  const loc = useLocation();
 
   const load = async () => {
     try {
@@ -82,16 +91,39 @@ export function App() {
       </>
     );
 
+  // Màn hình TV: toàn màn hình, không menu
+  if (loc.pathname.startsWith('/print/'))
+    return (
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/print/ticket/:id" element={<PrintTicket />} />
+        </Routes>
+      </Suspense>
+    );
+  if (loc.pathname === '/board')
+    return (
+      <Suspense fallback={<Loading />}>
+        <Board />
+      </Suspense>
+    );
+
+  const home = can('rotation.view') ? '/tickets' : '/dashboard';
   return (
     <>
+      <Live />
       <Layout>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            {/* Giai đoạn 1–2 (docs/03-ke-hoach.md): các màn nghiệp vụ, tạm hiện trang giới thiệu */}
-            {['/rotation', '/tickets', '/customers', '/cash', '/payroll', '/reports'].map((p) => (
-              <Route key={p} path={p} element={<Coming />} />
-            ))}
+            {/* Vào phần mềm là tới Phiếu dịch vụ (việc làm nhiều nhất); ai không nhập phiếu thì vào Tổng quan */}
+            <Route path="/" element={<Navigate to={home} replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/rotation" element={<Navigate to="/tickets" replace />} />
+            <Route path="/tickets" element={<Tickets />} />
+            <Route path="/customers" element={<Customers />} />
+            <Route path="/staff" element={<Staff />} />
+            <Route path="/cash" element={<Cash />} />
+            <Route path="/payroll" element={<Payroll />} />
+            <Route path="/reports" element={<Navigate to="/dashboard" replace />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -100,4 +132,10 @@ export function App() {
       <Toasts />
     </>
   );
+}
+
+/** Nhận thông báo dữ liệu đổi từ máy chủ để các màn hình đang mở tự cập nhật. */
+function Live() {
+  useLive();
+  return null;
 }

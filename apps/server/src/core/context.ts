@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { EventEmitter } from 'node:events';
 import type { SystemRole } from '@sl/shared';
 import type { Db, Row } from '../db/database.ts';
 import { uuidv7 } from './ids.ts';
@@ -36,6 +37,13 @@ export interface AppOptions {
 export class AppContext {
   readonly loginLimiter = new RateLimiter(5, 30_000);
   readonly ipLimiter = new RateLimiter(20, 60_000);
+  /** Sự kiện cho các màn hình đang mở (SSE /events): 'rotation', 'tickets', 'catalog'. */
+  readonly events = new EventEmitter().setMaxListeners(500);
+
+  /** Báo các màn hình tải lại phần dữ liệu đã đổi. */
+  notify(...kinds: ('rotation' | 'tickets' | 'catalog')[]): void {
+    for (const k of kinds) this.events.emit('change', k);
+  }
 
   constructor(
     readonly db: Db,

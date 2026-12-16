@@ -55,5 +55,16 @@ export const ShopInput = z.object({
   name: str(120).min(1, 'Nhập tên quán'),
   address: str(300).default(''),
   phone: str(30).default(''),
+  /** Múi giờ tính "ngày" của phiếu; trống = múi giờ của máy chạy phần mềm. */
+  timezone: str(60).default(''),
+  /** Tài khoản nhận chuyển khoản (hiện mã VietQR trên phiếu). */
+  bankBin: str(6).default(''),
+  bankAccountNo: str(19).default(''),
+  bankAccountName: str(60).default(''),
+  /** Khổ giấy in phiếu (máy in nhiệt) và có tự in sau khi lưu không (PH-09). */
+  paperWidth: z.enum(['80', '58']).default('80'),
+  autoPrint: z.boolean().default(false),
+  /** Lời cảm ơn cuối phiếu in. */
+  receiptFooter: str(200).default(''),
 });
 export type ShopDto = z.infer<typeof ShopInput>;

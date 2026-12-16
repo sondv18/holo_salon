@@ -1,56 +1,74 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Cài đặt: 4 tab gọn. Màn rộng dàn các khối thành nhiều cột; màn hẹp xếp dọc.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ROLE_LABELS, type ShopDto, type UserDto } from '@sl/shared';
+import { VN_BANKS, type RotationPolicy, type ShopDto } from '@sl/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { fmtAgo } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { Appearance } from '../components/Appearance.tsx';
-import { Badge, Button, Card, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '../components/ui.tsx';
+import { LegalSummary } from '../components/Terms.tsx';
+import { ServicesTab } from './Catalog.tsx';
+import { Button, Card, Field, Input, Loading, PageHeader, Select, Tabs } from '../components/ui.tsx';
 
-type Tab = 'shop' | 'users' | 'appearance' | 'account';
+type Tab = 'shop' | 'services' | 'appearance' | 'account';
+// Địa chỉ cũ (?tab=rotation, ?tab=about) vẫn mở đúng chỗ
+const ALIAS: Record<string, Tab> = { rotation: 'shop', about: 'account' };
 
 export default function Settings() {
   const can = useApp((s) => s.can);
   // Giữ tab trên địa chỉ (?tab=): đổi ngôn ngữ vẽ lại cả ứng dụng nhưng vẫn ở đúng tab
   const [sp, setSp] = useSearchParams();
   const items: { id: Tab; label: string }[] = [
-    ...(can('settings.manage') ? [{ id: 'shop' as Tab, label: t('Thông tin quán') }] : []),
-    ...(can('users.manage') ? [{ id: 'users' as Tab, label: t('Tài khoản đăng nhập') }] : []),
+    ...(can('settings.manage') ? [{ id: 'shop' as Tab, label: t('Quán') }] : []),
+    ...(can('catalog.manage') ? [{ id: 'services' as Tab, label: t('Dịch vụ & giá') }] : []),
     { id: 'appearance', label: t('Giao diện & ngôn ngữ') },
-    { id: 'account', label: t('Tài khoản của tôi') },
+    { id: 'account', label: t('Tài khoản & điều khoản') },
   ];
-  const tab: Tab = items.find((i) => i.id === sp.get('tab'))?.id ?? items[0]!.id;
+  const want = sp.get('tab') ?? '';
+  const tab: Tab = items.find((i) => i.id === (ALIAS[want] ?? want))?.id ?? items[0]!.id;
   const setTab = (v: Tab) => setSp({ tab: v }, { replace: true });
   return (
     <div>
       <PageHeader title={t('Cài đặt')} />
       <Tabs value={tab} onChange={setTab} items={items} />
       {tab === 'shop' && <Shop />}
-      {tab === 'users' && <Users />}
+      {tab === 'services' && <ServicesTab />}
       {tab === 'appearance' && <Appearance />}
-      {tab === 'account' && <Account />}
+      {tab === 'account' && (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <Account />
+          <Card title={t('Điều khoản sử dụng và miễn trừ trách nhiệm')}>
+            <LegalSummary />
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
 
-// ---------- thông tin quán
+// ---------- quán: thông tin, chuyển khoản, in phiếu, quy tắc xoay tua; một nút Lưu cho cả tab
 function Shop() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['shop'], queryFn: () => api.get<ShopDto>('/shop') });
+  const pq = useQuery({ queryKey: ['rotation-policy'], queryFn: () => api.get<RotationPolicy>('/rotation/policy') });
   const [f, setF] = useState<ShopDto | null>(null);
+  const [pol, setPol] = useState<RotationPolicy | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (q.data) setF(q.data);
   }, [q.data]);
-  if (!f) return <Loading />;
+  useEffect(() => {
+    if (pq.data) setPol(pq.data);
+  }, [pq.data]);
+  if (!f || !pol) return <Loading />;
+  const dirty = JSON.stringify(f) !== JSON.stringify(q.data) || JSON.stringify(pol) !== JSON.stringify(pq.data);
   const save = async () => {
     setBusy(true);
     try {
-      await api.put('/shop', f);
-      await qc.invalidateQueries({ queryKey: ['shop'] });
+      await Promise.all([api.put('/shop', f), api.put('/rotation/policy', pol)]);
+      await Promise.all(['shop', 'rotation-policy', 'rotation'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast(t('Đã lưu'));
     } catch (e) {
       toast(errMsg(e), 'error');
@@ -58,113 +76,86 @@ function Shop() {
       setBusy(false);
     }
   };
-  return (
-    <Card title={t('Thông tin quán')} actions={<Button onClick={save} loading={busy}>{t('Lưu')}</Button>}>
-      <p className="mb-3 text-sm text-slate-500">{t('Hiện trên giao diện, màn hình bảng xoay tua và phiếu in.')}</p>
-      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
-        <Field label={t('Tên quán')} className="sm:col-span-2">
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        </Field>
-        <Field label={t('Địa chỉ')}>
-          <Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
-        </Field>
-        <Field label={t('Số điện thoại')}>
-          <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-        </Field>
-      </div>
-    </Card>
+  const rule = (k: keyof RotationPolicy, label: string, hint: string) => (
+    <label className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 hover:border-brand-300">
+      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={pol[k]} onChange={(e) => setPol({ ...pol, [k]: e.target.checked })} />
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="block text-sm text-slate-500">{hint}</span>
+      </span>
+    </label>
   );
-}
-
-// ---------- người dùng
-function Users() {
-  const q = useQuery({ queryKey: ['users'], queryFn: () => api.get<UserDto[]>('/users') });
-  const [edit, setEdit] = useState<UserDto | 'new' | null>(null);
-  if (!q.data) return <Loading />;
   return (
-    <Card title={t('Người dùng')} actions={<Button onClick={() => setEdit('new')}>{t('+ Thêm người dùng')}</Button>}>
-      <p className="mb-3 text-sm text-slate-500">{t('Quán nhỏ chỉ cần một tài khoản ở quầy. Thợ không bắt buộc có tài khoản: chỉ tạo khi muốn thợ tự xem bảng xoay tua và tiền công của mình.')}</p>
-      <div className="divide-y divide-slate-100">
-        {q.data.map((u) => (
-          <button key={u.id} className="flex w-full flex-wrap items-center gap-3 py-2 text-left hover:bg-slate-50" onClick={() => setEdit(u)}>
-            <div className="min-w-0 flex-1">
-              <div className="font-medium">
-                {u.fullName} {!u.active && <Badge>{t('Đã khóa')}</Badge>}
-              </div>
-              <div className="text-xs text-slate-500">@{u.username}</div>
-            </div>
-            <Badge color={u.role === 'barber' ? 'slate' : 'brand'}>{t(ROLE_LABELS[u.role])}</Badge>
-            <span className="w-32 text-right text-xs text-slate-500">{u.lastLoginAt ? fmtAgo(u.lastLoginAt) : t('chưa đăng nhập')}</span>
-          </button>
-        ))}
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-500">{t('Hiện trên giao diện, màn hình bảng xoay tua và phiếu in.')}</p>
+        <Button onClick={save} loading={busy} disabled={!dirty}>
+          {dirty ? t('Lưu thay đổi') : t('Đã lưu')}
+        </Button>
       </div>
-      {edit && <UserDialog u={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
-    </Card>
-  );
-}
-
-function UserDialog({ u, onClose }: { u: UserDto | null; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [f, setF] = useState({ username: u?.username ?? '', fullName: u?.fullName ?? '', role: (u?.role === 'owner' ? 'manager' : (u?.role ?? 'cashier')) as 'manager' | 'cashier' | 'barber', password: '', active: u?.active ?? true });
-  const [busy, setBusy] = useState(false);
-  const owner = u?.role === 'owner';
-  const save = async () => {
-    setBusy(true);
-    try {
-      const body = { ...f, password: f.password || undefined };
-      if (u) await api.put(`/users/${u.id}`, body);
-      else await api.post('/users', body);
-      await qc.invalidateQueries({ queryKey: ['users'] });
-      toast(t('Đã lưu'));
-      onClose();
-    } catch (e) {
-      toast(errMsg(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={u ? t('Sửa người dùng') : t('Thêm người dùng')}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('Hủy')}
-          </Button>
-          <Button onClick={save} loading={busy}>
-            {t('Lưu')}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label={t('Họ tên')}>
-          <Input value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
-        </Field>
-        <Field label={t('Tên đăng nhập')}>
-          <Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="off" />
-        </Field>
-        <Field label={u ? t('Mật khẩu mới (để trống nếu không đổi)') : t('Mật khẩu (tối thiểu 8 ký tự)')}>
-          <Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" />
-        </Field>
-        {!owner && (
-          <>
-            <Field label={t('Vai trò')}>
-              <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as any })}>
-                <option value="manager">{t('Quản lý (điều hành ca, chỉnh lượt, sửa hủy phiếu, thu chi, báo cáo)')}</option>
-                <option value="cashier">{t('Thu ngân (nhập phiếu, thu tiền, khách hàng)')}</option>
-                <option value="barber">{t('Thợ (xem bảng xoay tua, tiền công của mình)')}</option>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Card title={t('Thông tin quán')}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('Tên quán')} className="sm:col-span-2">
+              <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            </Field>
+            <Field label={t('Địa chỉ')}>
+              <Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
+            </Field>
+            <Field label={t('Số điện thoại')}>
+              <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+            </Field>
+            <Field label={t('Múi giờ')} hint={t('Dùng để tính ngày của phiếu. Để trống: theo giờ của máy chạy phần mềm.')} className="sm:col-span-2">
+              <Input value={f.timezone} placeholder="Asia/Ho_Chi_Minh" onChange={(e) => setF({ ...f, timezone: e.target.value })} />
+            </Field>
+          </div>
+        </Card>
+        <Card title={t('Quy tắc xoay tua')}>
+          <div className="space-y-2">
+            {rule('designatedCounts', t('Khách chỉ định vẫn tính lượt'), t('Bật: thợ được khách chỉ định cũng xuống cuối như khách thường. Tắt: thợ giữ nguyên chỗ, phiếu ghi là khách chỉ định.'))}
+            {rule('cancelRefund', t('Hủy phiếu thì hoàn lượt'), t('Thợ trở lại đúng chỗ trước phiếu đó, nếu từ lúc đó thợ chưa có lượt nào khác.'))}
+            {rule('dayReset', t('Mỗi ngày xếp lại từ đầu'), t('Bật: ai vào ca trước trong ngày đứng trước. Tắt: giữ thứ tự của hôm trước.'))}
+          </div>
+        </Card>
+        <Card title={t('Tài khoản nhận chuyển khoản')}>
+          <p className="mb-3 text-sm text-slate-500">{t('Khi khách chuyển khoản, phiếu hiện mã VietQR đúng số tiền. Mã tạo ngay trên máy, không cần mạng.')}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('Ngân hàng')}>
+              <Select value={f.bankBin} onChange={(e) => setF({ ...f, bankBin: e.target.value })}>
+                <option value="">{t('Chưa chọn')}</option>
+                {VN_BANKS.map((b) => (
+                  <option key={b.bin} value={b.bin}>
+                    {b.name}
+                  </option>
+                ))}
               </Select>
             </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> {t('Cho phép đăng nhập')}
+            <Field label={t('Số tài khoản')}>
+              <Input value={f.bankAccountNo} onChange={(e) => setF({ ...f, bankAccountNo: e.target.value.trim() })} />
+            </Field>
+            <Field label={t('Tên chủ tài khoản')} className="sm:col-span-2">
+              <Input value={f.bankAccountName} onChange={(e) => setF({ ...f, bankAccountName: e.target.value.toUpperCase() })} />
+            </Field>
+          </div>
+        </Card>
+        <Card title={t('In phiếu')}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('Khổ giấy máy in nhiệt')}>
+              <Select value={f.paperWidth} onChange={(e) => setF({ ...f, paperWidth: e.target.value as '80' | '58' })}>
+                <option value="80">80 mm (K80)</option>
+                <option value="58">58 mm (K58)</option>
+              </Select>
+            </Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <input type="checkbox" checked={f.autoPrint} onChange={(e) => setF({ ...f, autoPrint: e.target.checked })} /> {t('Tự in phiếu sau khi lưu')}
             </label>
-          </>
-        )}
+            <Field label={t('Lời chào cuối phiếu')} className="sm:col-span-2">
+              <Input value={f.receiptFooter} onChange={(e) => setF({ ...f, receiptFooter: e.target.value })} />
+            </Field>
+          </div>
+        </Card>
       </div>
-    </Modal>
+    </div>
   );
 }
 
@@ -187,8 +178,8 @@ function Account() {
     }
   };
   return (
-    <Card title={`${me.fullName} (@${me.username})`}>
-      <div className="max-w-sm space-y-3">
+    <Card title={t('Đổi mật khẩu · {name}', { name: `${me.fullName} (@${me.username})` })}>
+      <div className="space-y-3">
         <Field label={t('Mật khẩu hiện tại')}>
           <Input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} autoComplete="current-password" />
         </Field>

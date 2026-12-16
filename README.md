@@ -14,7 +14,7 @@ Quy tắc xoay tua, phiếu, tiền công: [docs/02-dac-ta.md](docs/02-dac-ta.md
 
 ## Trạng thái
 
-Giai đoạn 0 (khung): đăng nhập, vai trò Chủ quán / Quản lý / Thu ngân / Thợ và phân quyền, thông tin quán, tài khoản, giao diện sáng/tối, đổi màu, menu ngang/dọc, tiếng Việt/English, bản Windows (launcher, bộ cài), bản VPS (Docker + Caddy). Bảng xoay tua, phiếu, tiền công làm ở giai đoạn 1–2.
+Bản 0.1.0: bảng xoay tua thợ (vào ca, nghỉ tạm, ra ca, kéo thả có lý do, lịch sử), màn hình TV `/board`, phiếu dịch vụ (thợ phụ, tip, giảm giá, nhiều cách trả, VietQR, in phiếu), khách hàng, thu chi, tiền công thợ (hoa hồng, tip, lương cứng theo ngày, thưởng, phạt, tạm ứng, chốt kỳ), báo cáo, nhân viên không phải thợ (thu ngân, quản lý), đăng nhập và phân quyền 4 vai trò, sáng/tối, đổi màu, menu ngang/dọc, tiếng Việt/English, bản Windows (launcher, bộ cài) và bản VPS (Docker + Caddy).
 
 ## Chạy khi phát triển
 
@@ -70,3 +70,13 @@ docs            Mô tả, đặc tả, kế hoạch
 ```
 
 Tài liệu chi tiết: [docs/README.md](docs/README.md).
+
+## Miễn trừ trách nhiệm, điều khoản bổ sung, bảo mật
+
+HOLO Salon được cung cấp **nguyên trạng, không có bảo hành**. Tác giả chỉ chịu trách nhiệm về bản phát hành chính thức tại kho mã này; **bản do người khác sửa đổi, đóng gói lại hoặc tải từ nguồn khác thuộc trách nhiệm của người sửa đổi, phân phối**, kể cả lỗi bảo mật do họ gây ra.
+
+- [MIEN-TRU-TRACH-NHIEM.md](MIEN-TRU-TRACH-NHIEM.md): miễn trừ trách nhiệm (tiếng Việt, có tóm tắt tiếng Anh).
+- [DIEU-KHOAN-BO-SUNG.md](DIEU-KHOAN-BO-SUNG.md): điều khoản bổ sung theo Điều 7 GPL-3 (bản sửa đổi phải ghi rõ, không dùng tên và thương hiệu HOLO, bồi hoàn).
+- [SECURITY.md](SECURITY.md): cơ chế bảo mật và cách báo lỗ hổng (báo riêng, không mở issue công khai).
+
+The additional terms under GPLv3 section 7 in `DIEU-KHOAN-BO-SUNG.md` apply to this program and all modified versions.

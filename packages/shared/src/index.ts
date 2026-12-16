@@ -2,4 +2,7 @@
 export * from './text.ts';
 export * from './roles.ts';
 export * from './contracts.ts';
+export * from './salon.ts';
+export * from './salon2.ts';
+export * from './vietqr.ts';
 export * from './i18n/index.ts';

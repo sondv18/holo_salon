@@ -93,7 +93,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
   );
 }
 
-export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl' }) {
+export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl' | 'full' }) {
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -103,14 +103,14 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx('w-full rounded-xl bg-white shadow-xl', wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg')} role="dialog" aria-modal="true">
+      <div className={cx('w-full rounded-xl bg-white shadow-xl', wide === 'full' ? 'max-w-[1440px]' : wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg')} role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
           <button className="rounded p-1 text-slate-500 hover:bg-slate-100" onClick={onClose} aria-label={t('Đóng')}>
             <X size={18} />
           </button>
         </div>
-        <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className={cx('overflow-y-auto px-5 py-4', wide === 'full' ? 'max-h-[calc(100vh-10rem)]' : 'max-h-[75vh]')}>{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
       </div>
     </div>
@@ -154,7 +154,7 @@ export function Badge({ color = 'slate', children, className }: { color?: string
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[] }) {
   return (
-    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] border-slate-200">
       {items.map((it) => (
         <button
           key={it.id}
@@ -191,5 +191,29 @@ export function Scale({ value, onChange, labels, disabled }: { value: number; on
         </button>
       ))}
     </div>
+  );
+}
+
+/** Công tắc bật/tắt (dạng trượt). */
+export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!checked);
+      }}
+      className={cx(
+        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        checked ? 'bg-brand-600' : 'bg-slate-300',
+      )}
+    >
+      <span className={cx('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-5.5' : 'translate-x-0.5')} />
+    </button>
   );
 }

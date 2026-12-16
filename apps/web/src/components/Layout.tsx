@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router';
-import { BarChart3, ExternalLink, HandCoins, LayoutDashboard, ListOrdered, LogOut, Menu, ReceiptText, Scissors, Settings, Users, Wallet, X } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { ExternalLink, HandCoins, LifeBuoy, LayoutDashboard, LogOut, Menu, ReceiptText, Scissors, Settings, UserCog, Users, Wallet, X } from 'lucide-react';
 import type { Permission } from '@sl/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
@@ -17,20 +17,17 @@ export function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const can = useApp((s) => s.can);
-  // Màn hình bảng xoay tua cho TV (giai đoạn 1) dùng toàn bộ màn hình
-  const full = /^\/board$/.test(loc.pathname);
   // Danh sách phiếu, báo cáo, tiền công: dùng hết chiều ngang
-  const wide = /^\/(tickets|reports|payroll)$/.test(loc.pathname);
+  const wide = /^\/(dashboard|tickets|payroll)$/.test(loc.pathname);
 
   // Menu theo quyền của vai trò (docs/02-dac-ta.md mục 6); thợ chỉ thấy xoay tua và tiền công của mình
   const all: { to: string; label: string; icon: ReactNode; end?: boolean; need?: Permission }[] = [
-    { to: '/', label: t('Tổng quan'), icon: <LayoutDashboard size={18} />, end: true },
-    { to: '/rotation', label: t('Xoay tua'), icon: <ListOrdered size={18} />, need: 'rotation.view' },
-    { to: '/tickets', label: t('Phiếu dịch vụ'), icon: <ReceiptText size={18} />, need: 'ticket.create' },
+    { to: '/dashboard', label: t('Tổng quan'), icon: <LayoutDashboard size={18} /> },
+    { to: '/tickets', label: t('Phiếu dịch vụ'), icon: <ReceiptText size={18} />, need: 'rotation.view' },
     { to: '/customers', label: t('Khách hàng'), icon: <Users size={18} />, need: 'customer.manage' },
+    { to: '/staff', label: t('Nhân viên'), icon: <UserCog size={18} />, need: 'users.manage' },
     { to: '/cash', label: t('Thu chi'), icon: <Wallet size={18} />, need: 'cash.manage' },
     { to: '/payroll', label: t('Tiền công'), icon: <HandCoins size={18} /> },
-    { to: '/reports', label: t('Báo cáo'), icon: <BarChart3 size={18} />, need: 'report.view' },
     { to: '/settings', label: t('Cài đặt'), icon: <Settings size={18} /> },
   ];
   const items = all.filter((i) => !i.need || can(i.need));
@@ -48,9 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
           to={it.to}
           end={it.end}
           onClick={() => setOpen(false)}
-          className={({ isActive }) =>
-            cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white')
-          }
+          className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white')}
         >
           {it.icon}
           {it.label}
@@ -65,20 +60,18 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="truncate text-xs text-white/60">@{me.username}</div>
       <div className="mt-3 flex items-center gap-2">
         <LangSwitch dark up />
-        <button
-          className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-white/10"
-          onClick={logout}
-        >
+        <button className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-white/10" onClick={logout}>
           <LogOut size={14} /> {t('Đăng xuất')}
         </button>
       </div>
       <OpenInBrowser className="mt-2 w-full" label />
+      <SupportLink className="mt-1 w-full" label />
       {version && <div className="mt-2 text-[11px] text-white/50">HOLO Salon {version}</div>}
     </div>
   );
 
   const brand = (
-    <div className="flex items-center gap-2 px-4 py-4">
+    <Link to="/tickets" className="flex items-center gap-2 px-4 py-4" title={t('Phiếu dịch vụ')}>
       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
         <Scissors size={20} className="text-white" />
       </div>
@@ -86,18 +79,18 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="font-bold text-white">HOLO Salon</div>
         <div className="text-[11px] text-white/60">{t('Quản lý quán tóc')}</div>
       </div>
-    </div>
+    </Link>
   );
 
   // Giao diện ngang (máy tính): thanh menu trên cùng thay cho cột trái
   const topBar = (
-    <header className="hidden items-center gap-4 bg-gradient-to-r from-menu-950 to-menu-900 px-4 text-white shadow-sm lg:flex">
-      <div className="flex shrink-0 items-center gap-2 py-2">
+    <header className="hidden items-center gap-4 print:hidden bg-gradient-to-r from-menu-950 to-menu-900 px-4 text-white shadow-sm lg:flex">
+      <Link to="/tickets" className="flex shrink-0 items-center gap-2 py-2" title={t('Phiếu dịch vụ')}>
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
           <Scissors size={18} />
         </div>
         <span className="font-bold">HOLO Salon</span>
-      </div>
+      </Link>
       <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2">
         {items.map((it) => (
           <NavLink
@@ -115,16 +108,13 @@ export function Layout({ children }: { children: ReactNode }) {
       </nav>
       <div className="flex shrink-0 items-center gap-3 text-sm">
         <OpenInBrowser />
+        <SupportLink />
         <LangSwitch dark />
         <div className="text-right leading-tight">
           <div className="max-w-40 truncate font-semibold">{me.fullName}</div>
           <div className="max-w-40 truncate text-[11px] text-white/60">@{me.username}</div>
         </div>
-        <button
-          className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/10 hover:text-white"
-          onClick={logout}
-          title={t('Đăng xuất')}
-        >
+        <button className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/10 hover:text-white" onClick={logout} title={t('Đăng xuất')}>
           <LogOut size={16} />
         </button>
       </div>
@@ -133,7 +123,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-full">
-      <aside className={cx('hidden w-60 shrink-0 flex-col', !horizontal && 'lg:flex', 'bg-gradient-to-b from-menu-900 to-menu-950')}>
+      <aside className={cx('hidden w-60 shrink-0 flex-col print:hidden', !horizontal && 'lg:flex', 'bg-gradient-to-b from-menu-900 to-menu-950')}>
         {brand}
         {nav}
         {footer}
@@ -155,26 +145,24 @@ export function Layout({ children }: { children: ReactNode }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         {horizontal && topBar}
-        <header className="flex items-center gap-2 bg-menu-900 px-3 py-2 text-white lg:hidden">
+        <header className="flex items-center gap-2 bg-menu-900 px-3 py-2 text-white lg:hidden print:hidden">
           <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')}>
             <Menu size={20} />
           </button>
-          <span className="font-bold">HOLO Salon</span>
+          <Link to="/tickets" className="font-bold">
+            HOLO Salon
+          </Link>
           <LangSwitch dark className="ml-auto" />
         </header>
-        <main className={cx('min-h-0 flex-1 overflow-y-auto', full ? '' : 'p-4 sm:p-6')}>
-          {full ? (
-            children
-          ) : (
-            <div className={cx('mx-auto', wide ? 'max-w-[1800px]' : 'max-w-6xl')}>
-              {children}
-              {version && (
-                <div className="mt-8 pb-1 text-center text-xs text-slate-400 print:hidden">
-                  HOLO Salon · {t('Phiên bản')} {version}
-                </div>
-              )}
-            </div>
-          )}
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0">
+          <div className={cx('mx-auto', wide ? 'max-w-[1800px]' : 'max-w-6xl')}>
+            {children}
+            {version && (
+              <div className="mt-8 pb-1 text-center text-xs text-slate-400 print:hidden">
+                HOLO Salon · {t('Phiên bản')} {version}
+              </div>
+            )}
+          </div>
         </main>
       </div>
     </div>
@@ -203,5 +191,22 @@ function OpenInBrowser({ className, label }: { className?: string; label?: boole
       <ExternalLink size={14} />
       {label && t('Mở bằng trình duyệt')}
     </button>
+  );
+}
+
+/** Nút Hỗ trợ: mở trang hỗ trợ HOLO ở tab hoặc cửa sổ mới. */
+const SUPPORT_URL = 'https://holoai.vn/ho-tro';
+function SupportLink({ className, label }: { className?: string; label?: boolean }) {
+  return (
+    <a
+      href={SUPPORT_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cx('flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/10 hover:text-white', className)}
+      title={t('Hỗ trợ')}
+    >
+      <LifeBuoy size={14} />
+      {label && t('Hỗ trợ')}
+    </a>
   );
 }
