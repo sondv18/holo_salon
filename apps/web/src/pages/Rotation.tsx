@@ -46,7 +46,14 @@ export function RotationPanel({ compact }: { compact?: boolean }) {
           <MonitorPlay size={14} /> {t('Màn hình TV')}
         </Link>
       </div>
-      {q.data ? <Board r={q.data} compact={compact} /> : <Loading />}
+      {/* Khung "Đang trong ca" có ngay lúc còn tải: bấm ❓ sớm thì bước đó vẫn được đếm (hướng dẫn tự khoanh lại khi bảng vẽ xong) */}
+      {q.data ? (
+        <Board r={q.data} compact={compact} />
+      ) : (
+        <div data-tour="rotation-queue">
+          <Loading />
+        </div>
+      )}
       {reorder && q.data && <ReorderDialog r={q.data} onClose={() => setReorder(false)} />}
       {logs && (
         <Modal open onClose={() => setLogs(false)} title={t('Lịch sử xoay tua')} wide>

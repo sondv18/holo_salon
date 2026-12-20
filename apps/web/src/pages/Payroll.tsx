@@ -86,12 +86,17 @@ export default function Payroll() {
       <div className="mb-3 hidden text-sm print:block">
         {t('Kỳ')} {p.from} → {p.to}
       </div>
+      {/* Khung bảng có cả lúc còn tải và lúc báo lỗi: bấm ❓ sớm hay muộn thì bước "Tiền công từng người" vẫn được đếm như nhau */}
       {q.error ? (
-        <Card>
-          <Empty title={errMsg(q.error)} />
-        </Card>
+        <div data-tour="payroll-table">
+          <Card>
+            <Empty title={errMsg(q.error)} />
+          </Card>
+        </div>
       ) : !d ? (
-        <Loading />
+        <div data-tour="payroll-table">
+          <Loading />
+        </div>
       ) : (
         <>
           {d.closed.map((c) => (

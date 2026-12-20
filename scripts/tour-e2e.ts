@@ -4,6 +4,7 @@
 //  2) Chạy thật từng tour qua giao diện (trang Hướng dẫn > Xem, bấm Tiếp tới hết) và chụp ảnh từng bước.
 //  3) Hành trình liền mạch: chạy trọn từ đầu (trang Hướng dẫn > Xem toàn bộ), kiểm tra thứ tự màn, nút "Tiếp: <màn> →",
 //     "Trước" quay về màn trước; dừng giữa chừng rồi "Tiếp tục từ chỗ dừng"; bấm ❓ > "Từ màn này đến hết" ở màn giữa.
+//  4) Bấm ❓ lúc màn đang tải (API chậm 1,5 giây): tổng "Bước x/y" không đổi.
 // Chạy trên máy tính (1366x800) và điện thoại (390x844). Không ghi gì vào dữ liệu.
 //
 // Cách chạy (Node 26 chạy thẳng file .ts):
@@ -12,7 +13,7 @@
 //   node scripts/tour-e2e.ts
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright-core';
 import { FULL_JOURNEY, TOURS } from '../apps/web/src/onboarding/tours/index.ts';
 import { journeySegments, stepsForDevice, visibleTours } from '../apps/web/src/onboarding/registry.ts';
 
@@ -314,6 +315,44 @@ async function openTicket(page: Page, label: string, viewer: { role: string; per
   await page.keyboard.press('Escape');
 }
 
+/**
+ * Bấm ❓ lúc màn còn đang tải (máy yếu, mạng LAN chậm): phần tử data-tour của bước tùy chọn phải có ngay từ lúc vào màn,
+ * nên tổng "Bước x/y" khi API chậm 1,5 giây phải bằng tổng khi API nhanh (mẫu holo_eat/scripts/tour-e2e.ts).
+ */
+async function slowHelp(page: Page, label: string, viewer: { role: string; permissions: string[] }, desktop: boolean) {
+  const routes = [...new Set(visibleTours(TOURS, viewer).filter((t) => stepsForDevice(t, desktop).some((x) => x.optional)).map((t) => t.routes?.[0]).filter((r): r is string => !!r))];
+  const total = async () => {
+    const help = page.locator('[data-tour="onb-help"]:visible').first();
+    await help.waitFor({ state: 'visible', timeout: 8000 });
+    await help.click();
+    // màn thuộc hành trình thì ❓ mở menu; màn ngoài hành trình thì chạy luôn tour của màn
+    const only = page.locator('[data-onb-help="only-here"]');
+    if (await only.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) await only.click();
+    const p = await readPop(page);
+    await page.locator('.holo-tour-skip').click().catch(() => undefined);
+    return /(?:Bước|Step) \d+\/(\d+)/.exec(p?.progress ?? '')?.[1] ?? '?';
+  };
+  // chỉ làm chậm dữ liệu của màn; phiên đăng nhập (/auth, /setup) vẫn nhanh để khung app và nút ❓ hiện trước dữ liệu
+  const slow = async (route: Route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue().catch(() => undefined);
+  };
+  const pattern = /\/api\/v1\/(?!auth\/|setup\/)/;
+  for (const r of routes) {
+    await page.goto(BASE + r);
+    await page.waitForTimeout(2000);
+    const fast = await total();
+    await page.route(pattern, slow);
+    await page.goto(BASE + r);
+    // chờ file JS của màn (tải lười) vẽ xong khung; dữ liệu vẫn còn chậm thêm hơn 1 giây
+    await page.waitForTimeout(400);
+    const slowTotal = await total();
+    await page.unroute(pattern, slow);
+    if (fast !== slowTotal) errors.push(`[${label}] ❓ lúc ${r} đang tải: tổng bước ${slowTotal}, khi tải xong là ${fast}`);
+    else console.log(`  ${label} ❓ lúc ${r} đang tải: tổng bước giữ ${fast}`);
+  }
+}
+
 /** Ngày phải hiện dạng dd/mm/yyyy (locale vi-VN, giờ Việt Nam): kiểm tra ngay trong trang. */
 async function checkLocale(page: Page, label: string) {
   await page.goto(`${BASE}/dashboard`);
@@ -344,6 +383,7 @@ try {
       await runTours(page, label, me);
       await runJourney(page, label, me, vp.desktop);
       await openTicket(page, label, me, vp.desktop);
+      await slowHelp(page, label, me, vp.desktop);
       await ctx.close();
     }
   }
