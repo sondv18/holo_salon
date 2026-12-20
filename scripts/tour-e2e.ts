@@ -291,11 +291,15 @@ async function openTicket(page: Page, label: string, viewer: { role: string; per
     p = await readPop(page);
   }
   if (p?.step !== `tickets:${k}`) return void errors.push(`[${label}] phiếu mới: không tới được bước "Phiếu mới" (${p?.step})`);
+  const total = (x: Pop | null) => /(?:Bước|Step) \d+\/(\d+)/.exec(x?.progress ?? '')?.[1];
+  const before = total(p);
   // bấm nút thật dưới lớp phủ (người dùng bấm được vào phần tử đang được chỉ)
   await page.locator(`${sel('tickets-new')}:visible`).first().click();
   await page.waitForFunction((prev) => document.querySelector('.driver-popover')?.getAttribute('data-tour-step') !== prev, p.step, { timeout: 10000 }).catch(() => {});
   p = await readPop(page);
   if (p?.step !== `tickets:${k2}`) return void errors.push(`[${label}] phiếu mới: mở phiếu xong hướng dẫn ở "${p?.step}", mong "tickets:${k2}" (ticket-staff)`);
+  // tổng "Bước x/y" không đổi khi hộp phiếu mở ra (pos_local 45d297d)
+  if (total(p) !== before) errors.push(`[${label}] phiếu mới: tổng bước đổi từ ${before} thành ${total(p)} khi mở phiếu ("${p.progress}")`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${label}-mo-phieu-moi.png`) });
   for (let n = 0; p && p.tour === 'tickets' && n < 10; n++) {
     await clickAndWaitChange(page, '.driver-popover-next-btn', p.step);
@@ -303,7 +307,7 @@ async function openTicket(page: Page, label: string, viewer: { role: string; per
   }
   if (p?.step !== 'checkout:0' || !(await page.locator(`${sel('ticket-pay')}:visible`).count())) errors.push(`[${label}] phiếu mới: sang Thanh toán ở "${p?.step}", mong "checkout:0" chỉ vào phần thu tiền`);
   else {
-    console.log(`  ${label} phiếu mới: Phiếu mới → 1. Thợ làm chính → … → 3. Thu tiền`);
+    console.log(`  ${label} phiếu mới: Phiếu mới → 1. Thợ làm chính → … → 3. Thu tiền (tổng bước giữ ${before})`);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${label}-mo-phieu-thu-tien.png`) });
   }
   await page.locator('.holo-tour-skip').click();

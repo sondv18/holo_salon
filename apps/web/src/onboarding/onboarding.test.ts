@@ -22,6 +22,7 @@ import {
   segmentForRoute,
   startStepForRoute,
   stepCounter,
+  gatedSteps,
   stepsForDevice,
   tourStatus,
   toursForRoute,
@@ -234,6 +235,15 @@ describe('Hành trình liền mạch qua nhiều màn', () => {
     expect(tk[open + 1]!.target).toBe('ticket-staff');
     for (const s of tk.slice(open + 1)) expect(s.optional, String(s.target)).toBe(true);
     for (const s of tour('checkout').steps) if (s.target) expect(s.optional, String(s.target)).toBe(true);
+  });
+
+  it('bộ đếm: 3 bước trong hộp phiếu tính vào tổng ngay từ đầu (không tăng dần khi mở phiếu)', () => {
+    const t = tour('tickets');
+    expect([...gatedSteps(t, stepsForDevice(t, true))]).toEqual([2, 3, 4]);
+    // vào màn: Bước 1/5; bấm "Phiếu mới": Bước 3/5; bấm Tiếp mà không mở phiếu: chỉ còn 2 bước
+    expect(stepCounter(5, new Set(), 0)).toEqual({ current: 1, total: 5 });
+    expect(stepCounter(5, new Set(), 2)).toEqual({ current: 3, total: 5 });
+    expect(stepCounter(5, new Set([2, 3, 4]), 1)).toEqual({ current: 2, total: 2 });
   });
 });
 

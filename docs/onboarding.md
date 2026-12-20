@@ -190,7 +190,7 @@ bước đó): hướng dẫn phải sang "1. Thợ làm chính" rồi đi tiế
 - Trạng thái lưu theo máy: đổi máy/trình duyệt thì hành trình hiện lại và mất chỗ dừng (chấp nhận được, không sửa server).
 - Các bước trong hộp phiếu chỉ hiện khi người dùng tự bấm "Phiếu mới" (tour không tự mở phiếu). Chạy riêng màn
   Thanh toán khi chưa mở phiếu thì chỉ còn hộp "Sau khi lưu" giữa màn hình.
-- Bộ đếm bước: các bước trong hộp phiếu chưa tính lúc vào màn (chưa có phần tử), hiện ra sau mới tính lại
-  (vd. "Bước 3/3" ở phần chọn thợ) — hành vi của lõi chung.
+- Bộ đếm bước: 3 bước trong hộp phiếu đứng ngay sau bước "Phiếu mới" (advanceWhen) nên tính vào tổng ngay từ đầu
+  ("Bước 1/5" → mở phiếu "Bước 3/5"); bấm Tiếp mà không mở phiếu thì bỏ khỏi tổng (lõi pos_local 45d297d).
 - Hộp xem/sửa/hủy một phiếu đã lưu, lịch sử xoay tua, chỉnh thứ tự chưa có bước riêng. Chưa có màn đặt lịch.
 - Hướng dẫn dạng chữ chỉ có tiếng Việt.
