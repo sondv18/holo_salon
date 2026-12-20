@@ -183,6 +183,16 @@ describe('lương cứng khai ở hồ sơ nhân viên', () => {
     await owner.ok('POST', '/payroll/periods', { from: '2026-12-01', to: '2026-12-10' });
     expect((await owner.req('PUT', `/staff/${staff.Bình}/salary`, { amount: 1, from: '2026-12-05' })).statusCode).toBe(409);
   });
+  it('TC-06 đổi lương từ ngày trước kỳ đã chốt cũng bị chặn (mức mới sẽ lan vào kỳ đó)', async () => {
+    await owner.ok('POST', '/payroll/periods', { from: '2026-12-01', to: '2026-12-10' });
+    const before = await sal('2026-12-01', '2026-12-10');
+    const r = await owner.req('PUT', `/staff/${staff.An}/salary`, { amount: 3100000, from: '2026-11-20' });
+    expect(r.statusCode).toBe(409);
+    expect(await sal('2026-12-01', '2026-12-10')).toBe(before);
+    // sau kỳ chốt thì đổi được; mức có sẵn từ 12/12 chặn phía sau nên khai lùi về 11/12 cũng được
+    await owner.ok('PUT', `/staff/${staff.An}/salary`, { amount: 3100000, from: '2026-12-12' });
+    await owner.ok('PUT', `/staff/${staff.An}/salary`, { amount: 3000000, from: '2026-12-11' });
+  });
 });
 
 describe('nhân viên không phải thợ (quản lý, thu ngân)', () => {
