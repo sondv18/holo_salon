@@ -20,8 +20,10 @@ export function ReportSection() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <PeriodPicker value={p} onChange={setP} />
-        <div className="flex gap-2">
+        <div data-tour="reports-period">
+          <PeriodPicker value={p} onChange={setP} />
+        </div>
+        <div data-tour="reports-export" className="flex gap-2">
           <Button variant="outline" onClick={() => window.print()}>
             <Printer size={16} /> {t('In')}
           </Button>
@@ -37,7 +39,7 @@ export function ReportSection() {
         <Loading />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div data-tour="reports-stats" className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Tile label={t('Doanh thu')} value={fmtVnd(r.revenue)} sub={r.discount ? t('đã trừ giảm giá {n}', { n: fmtVnd(r.discount) }) : undefined} strong />
             <Tile label={t('Số phiếu')} value={fmtNum(r.tickets)} sub={r.cancelled ? t('{n} phiếu hủy', { n: r.cancelled }) : undefined} />
             <Tile label={t('Trung bình mỗi phiếu')} value={fmtVnd(r.tickets ? Math.round(r.revenue / r.tickets) : 0)} />

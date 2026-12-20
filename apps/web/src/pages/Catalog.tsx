@@ -62,7 +62,7 @@ export function ServicesTab() {
   for (const x of sorted) byGroup.set(x.groupName, [...(byGroup.get(x.groupName) ?? []), x]);
   const groups = [...byGroup.entries()];
   return (
-    <Card title={t('Dịch vụ & giá')} actions={<Button onClick={() => setEdit('new')}>{t('+ Thêm dịch vụ')}</Button>}>
+    <Card title={t('Dịch vụ & giá')} actions={<Button data-tour="services-add" onClick={() => setEdit('new')}>{t('+ Thêm dịch vụ')}</Button>}>
       <p className="mb-3 text-sm text-slate-500">
         {t('Dịch vụ hiện thành nút bấm trên màn nhập phiếu, xếp theo nhóm. Hoa hồng dùng để tính tiền công cho thợ.')} {t('Số nhỏ bên phải tên là hoa hồng.')}{' '}
         {t('Công tắc bên phải: tắt dịch vụ không còn làm, phiếu cũ vẫn giữ.')}
@@ -71,7 +71,7 @@ export function ServicesTab() {
         <p className="text-sm text-slate-500">{t('Chưa có dịch vụ nào.')}</p>
       ) : (
         // Màn rộng: mỗi nhóm một cột
-        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        <div data-tour="services-list" className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {groups.map(([g, list]) => (
             <div key={g} className="rounded-lg border border-slate-200">
               <div className="border-b border-slate-100 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-600">

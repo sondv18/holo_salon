@@ -559,4 +559,7 @@ export const EN: Record<string, string> = {
 
   // Hỗ trợ
   'Hỗ trợ': 'Support',
+
+  // Hướng dẫn
+  'Hướng dẫn': 'Guide',
 };

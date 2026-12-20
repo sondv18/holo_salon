@@ -80,7 +80,7 @@ export default function Payroll() {
           </div>
         }
       />
-      <div className="mb-4 print:hidden">
+      <div data-tour="payroll-period" className="mb-4 print:hidden">
         <PeriodPicker value={p} onChange={setP} />
       </div>
       <div className="mb-3 hidden text-sm print:block">
@@ -105,6 +105,7 @@ export default function Payroll() {
               )}
             </div>
           ))}
+          <div data-tour="payroll-table">
           <Card className="mb-4">
             <div className="overflow-x-auto">
               <table className="w-full text-sm tabular">
@@ -148,6 +149,7 @@ export default function Payroll() {
               </table>
             </div>
           </Card>
+          </div>
           <Card title={t('Khoản điều chỉnh trong kỳ')}>
             {d.items.length === 0 ? (
               <p className="text-sm text-slate-500">{t('Chưa có thưởng, phạt, tạm ứng trong kỳ.')}</p>

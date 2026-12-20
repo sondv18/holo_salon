@@ -36,7 +36,7 @@ export default function Tickets() {
         actions={
           <>
             <Input type="date" value={day ?? d?.day ?? ''} onChange={(e) => setDay(e.target.value || null)} className="w-44!" />
-            <Button onClick={() => setForm('new')} className="h-12 px-6 text-base">
+            <Button data-tour="tickets-new" onClick={() => setForm('new')} className="h-12 px-6 text-base">
               <Plus size={18} /> {t('Phiếu mới')}
             </Button>
           </>
@@ -46,7 +46,7 @@ export default function Tickets() {
         <div className="xl:order-last xl:sticky xl:top-0">
           <RotationPanel compact />
         </div>
-        <div className="min-w-0">
+        <div data-tour="tickets-list" className="min-w-0">
           {!d ? (
             <Loading />
           ) : (
@@ -313,7 +313,7 @@ function TicketForm({ edit, onClose }: { edit: TicketDto | null; onClose: () => 
           <Button variant="ghost" onClick={onClose}>
             {t('Hủy')}
           </Button>
-          <Button onClick={save} loading={busy} className={cx('h-12 min-w-48 px-6 text-base', !ready && 'opacity-60')}>
+          <Button data-tour="ticket-save" onClick={save} loading={busy} className={cx('h-12 min-w-48 px-6 text-base', !ready && 'opacity-60')}>
             {t('Lưu phiếu')} · {fmtVnd(due)}
           </Button>
         </div>
@@ -321,7 +321,7 @@ function TicketForm({ edit, onClose }: { edit: TicketDto | null; onClose: () => 
     >
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:h-[calc(100vh-12rem)] xl:grid-cols-[minmax(0,1fr)_380px_280px]">
         <div className="space-y-4 lg:row-span-2 xl:flex xl:max-h-[calc(100vh-12rem)] xl:flex-col xl:space-y-3">
-          <section ref={staffBox} className={cx('-m-2 shrink-0 rounded-lg p-2 transition-colors', flash && 'bg-amber-100 ring-2 ring-amber-400')}>
+          <section ref={staffBox} data-tour="ticket-staff" className={cx('-m-2 shrink-0 rounded-lg p-2 transition-colors', flash && 'bg-amber-100 ring-2 ring-amber-400')}>
             <h4 className="mb-2 text-sm font-semibold text-slate-500">
               {t('1. Thợ làm chính')} {!mainId && <span className="font-normal text-amber-700">· {t('bấm chọn người vừa làm')}</span>}
             </h4>
@@ -345,7 +345,7 @@ function TicketForm({ edit, onClose }: { edit: TicketDto | null; onClose: () => 
               {designated && !rot.data.policy.designatedCounts && <span className="text-xs text-slate-500">({t('không tính lượt')})</span>}
             </label>
           </section>
-          <section className="xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
+          <section data-tour="ticket-services" className="xl:flex xl:min-h-0 xl:flex-1 xl:flex-col">
             <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
               <h4 className="text-sm font-semibold text-slate-500">{t('2. Dịch vụ')}</h4>
               {many && (
@@ -404,7 +404,7 @@ function TicketForm({ edit, onClose }: { edit: TicketDto | null; onClose: () => 
           </section>
         </div>
 
-        <div className="space-y-3 rounded-xl bg-slate-50 p-3 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
+        <div data-tour="ticket-lines" className="space-y-3 rounded-xl bg-slate-50 p-3 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
           {can('customer.manage') && (
             <section>
               <h4 className="mb-2 text-sm font-semibold text-slate-500">{t('Khách')}</h4>
@@ -509,7 +509,7 @@ function TicketForm({ edit, onClose }: { edit: TicketDto | null; onClose: () => 
               </div>
             )}
           </div>
-          <section>
+          <section data-tour="ticket-pay">
             <h4 className="mb-2 text-sm font-semibold text-slate-500">{t('3. Thu tiền')}</h4>
             {!split ? (
               <div className="grid grid-cols-3 gap-2">

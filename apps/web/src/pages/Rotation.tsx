@@ -23,7 +23,7 @@ export function RotationPanel({ compact }: { compact?: boolean }) {
   const [reorder, setReorder] = useState(false);
   const [logs, setLogs] = useState(false);
   return (
-    <section>
+    <section data-tour="rotation-panel">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-semibold text-slate-900" title={t('Người đứng đầu là người đến lượt. Lưu phiếu xong, thợ của phiếu tự xuống cuối.')}>
           {t('Xoay tua')}
@@ -38,6 +38,7 @@ export function RotationPanel({ compact }: { compact?: boolean }) {
         </Button>
         <Link
           to="/board"
+          data-tour="rotation-tv"
           target="_blank"
           title={t('Màn hình TV')}
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
@@ -80,6 +81,7 @@ function Board({ r, compact }: { r: RotationDto; compact?: boolean }) {
   const mine = (s: RotationStaffDto) => s.isMe || can('rotation.shift');
   return (
     <div className={compact ? 'space-y-4' : 'grid gap-4 lg:grid-cols-[1fr_320px]'}>
+      <div data-tour="rotation-queue">
       <Card title={t('Đang trong ca ({n})', { n: r.queue.length })}>
         {r.queue.length === 0 ? (
           <Empty title={t('Chưa ai vào ca')}>{t('Bấm Vào ca ở danh sách bên cạnh khi thợ đến quán. Ai vào trước đứng trước.')}</Empty>
@@ -115,6 +117,7 @@ function Board({ r, compact }: { r: RotationDto; compact?: boolean }) {
           </ol>
         )}
       </Card>
+      </div>
       <div className="space-y-4">
         <Card title={t('Đang nghỉ tạm ({n})', { n: r.onBreak.length })}>
           {r.onBreak.length === 0 ? (
