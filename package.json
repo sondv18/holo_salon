@@ -1,6 +1,6 @@
 {
   "name": "salon-holoai",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "HOLO Salon - quản lý quán cắt tóc: xoay tua thợ, phiếu dịch vụ, tiền công, thu chi; chạy trên máy hoặc trên VPS",
